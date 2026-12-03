@@ -1,0 +1,13 @@
+/* Give over-image text a solid, readable surface in contrast modes. */
+html[data-contrast="high"] .case-study-release .press-release-title {
+  padding: 1.25rem;
+  background: var(--surface);
+  color: var(--ink);
+}
+html[data-contrast="high"] .case-study-release .press-release-title :is(h1, .eyebrow) {
+  color: inherit;
+}
+@media (forced-colors: active) {
+  .case-study-release .press-release-title { padding: 1.25rem; background: Canvas; color: CanvasText; }
+  .case-study-release .press-release-title :is(h1, .eyebrow) { color: CanvasText; }
+}
