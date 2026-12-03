@@ -41,10 +41,20 @@
       buttons.forEach(option => option.setAttribute("aria-pressed", String(option === button)));
       items.forEach(item => { item.hidden = audience !== "all" && !item.dataset.audiences.split(" ").includes(audience); });
       sections.forEach(section => { section.hidden = !section.querySelector("[data-resource-item]:not([hidden])"); });
+      resourceLibrary.querySelectorAll("[data-events-placeholder]").forEach(message => { message.hidden = message.dataset.eventsPlaceholder !== audience; });
       const label = audience === "all" ? "all audiences" : button.textContent.trim().toLocaleLowerCase();
-      status.textContent = `Showing resources for ${label}.`;
+      status.textContent = resourceLibrary.hasAttribute("data-events-library") ? `Showing ${audience === "all" ? "all events" : `${audience} events`}.${audience === "upcoming" ? " Dates coming soon." : ""}` : resourceLibrary.hasAttribute("data-people-library") ? `Showing portraits captured at ${audience === "all" ? "all events" : button.textContent.trim()}.` : `Showing resources for ${label}.`;
     };
     buttons.forEach(button => button.addEventListener("click", () => selectAudience(button)));
+    if (resourceLibrary.hasAttribute("data-events-library")) {
+      resourceLibrary.querySelectorAll(".event-map-pin").forEach(pin => pin.addEventListener("click", () => {
+        const target = document.querySelector(pin.getAttribute("href"));
+        if (target?.hidden) {
+          const matchingFilter = buttons.find(button => button.dataset.resourceFilter !== "all" && target.dataset.audiences.split(" ").includes(button.dataset.resourceFilter));
+          selectAudience(matchingFilter || buttons[0]);
+        }
+      }));
+    }
     filters.hidden = false;
     selectAudience(buttons[0]);
   }
@@ -304,7 +314,7 @@
     addEventListener("pointercancel", releasePointer, { passive: true });
     carousel.addEventListener("wheel", stopForInteraction, { passive: true });
     carousel.addEventListener("focusin", updateScrolling);
-    carousel.addEventListener("focusout", () => queueMicrotask(updateScrolling));
+    carousel.addEventListener("focusout", () => setTimeout(updateScrolling, 0));
     track.addEventListener("scroll", () => {
       if (manual) resumeWhenIdle();
       clearTimeout(settleTimer);
@@ -332,7 +342,10 @@
   const compactHeader = matchMedia("(max-width: 45rem)");
   const arrangeAudienceNavigation = () => {
     const focusedLink = audienceNavigation.contains(document.activeElement) ? document.activeElement : null;
-    (compactHeader.matches ? mobileMenu : utilityBar).append(audienceNavigation);
+    const destination = compactHeader.matches
+      ? document.querySelector(".mobile-navigation-dialog[open]") || mobileMenu
+      : utilityBar;
+    destination.append(audienceNavigation);
     focusedLink?.focus({ preventScroll: true });
   };
   arrangeAudienceNavigation();
@@ -348,7 +361,8 @@
   const menuClose = document.createElement("button");
   menuClose.type = "button";
   menuClose.className = "mobile-navigation-close";
-  menuClose.textContent = "Close menu ×";
+  menuClose.setAttribute("aria-label", "Close menu");
+  menuClose.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"/></svg>';
   menuClose.autofocus = true;
   menuDialog.append(menuClose);
   document.body.append(menuDialog);
@@ -364,6 +378,10 @@
   };
   menuDialog.addEventListener("close", restoreMenu);
   menuClose.addEventListener("click", () => menuDialog.close());
+  const positionMenu = () => {
+    const bottom = masthead.getBoundingClientRect().bottom;
+    menuDialog.style.setProperty("--mobile-menu-top", `${Math.max(0, Math.min(bottom, innerHeight - 88))}px`);
+  };
   menuTrigger.addEventListener("click", event => {
     if (!menuViewport.matches) return;
     event.preventDefault();
@@ -372,6 +390,7 @@
     if (compactHeader.matches) menuDialog.append(audienceNavigation);
     document.body.classList.add("mobile-navigation-open");
     menuTrigger.setAttribute("aria-expanded", "true");
+    positionMenu();
     menuDialog.showModal();
   });
   menuDialog.addEventListener("keydown", event => {
@@ -392,11 +411,12 @@
     }
   });
   const adaptMenu = () => {
-    if (menuDialog.open) menuDialog.close();
+    if (menuDialog.open && !menuViewport.matches) menuDialog.close();
   };
   compactHeader.addEventListener("change", adaptMenu);
   menuViewport.addEventListener("change", adaptMenu);
   const updateMasthead = () => {
+    if (menuDialog.open) positionMenu();
     const height = masthead.getBoundingClientRect().height;
     const sticky = height < innerHeight * .6;
     masthead.dataset.sticky = String(sticky);
@@ -621,9 +641,15 @@
   });
   document.querySelectorAll(".primary-nav details").forEach(details => {
     const summary = details.querySelector("summary");
+    details.closest('.nav-group')?.querySelector(':scope > a').addEventListener('keydown', event => {
+      if (event.key !== 'ArrowDown') return;
+      event.preventDefault(); details.open = true;
+      details.querySelector('.nav-submenu a')?.focus();
+    });
     let hoverTimer;
     const hoverMenu = matchMedia("(hover: hover) and (pointer: fine)");
-    details.addEventListener("pointerenter", event => {
+    const hoverTarget = details.closest(".nav-group") || details;
+    hoverTarget.addEventListener("pointerenter", event => {
       if (!details.closest(".desktop-navigation") || !hoverMenu.matches || event.pointerType === "touch") return;
       clearTimeout(hoverTimer);
       if (!details.open) { details.dataset.hoverOpened = "true"; details.open = true; }
@@ -631,14 +657,14 @@
     const closeHoverMenu = () => {
       clearTimeout(hoverTimer);
       hoverTimer = setTimeout(() => {
-        if (details.dataset.hoverOpened && !details.matches(":hover, :focus-within")) {
+        if (details.dataset.hoverOpened && !hoverTarget.matches(":hover, :focus-within")) {
           details.open = false;
           delete details.dataset.hoverOpened;
         }
       }, 180);
     };
-    details.addEventListener("pointerleave", closeHoverMenu);
-    details.addEventListener("focusout", closeHoverMenu);
+    hoverTarget.addEventListener("pointerleave", closeHoverMenu);
+    hoverTarget.addEventListener("focusout", closeHoverMenu);
     summary.addEventListener("click", () => { delete details.dataset.hoverOpened; });
     details.addEventListener("toggle", () => {
       if (!details.open) return;
