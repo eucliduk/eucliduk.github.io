@@ -1,3 +1,8 @@
+.case-study-release .press-release-body h2 {
+  font-size: clamp(1.5rem, 2vw, 2rem);
+  line-height: 1.2;
+}
+
 /* Give over-image text a solid, readable surface in contrast modes. */
 html[data-contrast="high"] .case-study-release .press-release-title {
   padding: 1.25rem;
